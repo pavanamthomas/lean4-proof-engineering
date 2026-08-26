@@ -1,49 +1,37 @@
 # lean4-proof-engineering
 
-A compact Lean 4 + mathlib library of executable proof-engineering cases.
-The repository is a Lake project: every listed theorem is compiled, not sketched.
+How I actually write Lean proofs: `have` / `suffices` / `calc`, controlled `simp`, `ring` and `linarith` with the hypotheses they need, induction, and the usual `Nat` / `Int` / `Rat` / `Real` traps. Every listed theorem is compiled. No `sorry`, `admit`, or custom axioms.
 
-The corpus is organized to show how formal proofs are designed, decomposed,
-debugged, reviewed, and maintained. It is not a tutorial dump of isolated snippets.
+Intentionally false or ill-typed examples stay in comments.
 
-## Technical scope
-
-The library covers:
+## What is in the files
 
 - propositional and quantifier reasoning
 - structured proof design (`have`, `suffices`, `calc`, `refine`, `obtain`)
 - controlled rewriting and simplification
-- algebraic automation (`norm_num`, `ring`, `linarith`, `nlinarith`) with explicit
-  nonzero, positivity, division, and coercion hypotheses
+- algebraic automation (`norm_num`, `ring`, `linarith`, `nlinarith`) with explicit nonzero, positivity, division, and coercion hypotheses
 - induction and recursive definitions
 - type-driven mistakes on `Nat`, `Int`, `Rat`, and `Real`
-- paired automation-heavy and structured proofs of the same statement
+- paired automation-heavy and structured proofs of the same statement (`Robustness.lean`)
 - reviewer repairs whose defective candidates stay in comments only
 
-Intentionally false or ill-typed examples are never compiled.
+F09 (`not_not_iff`) uses `Classical.em`. The rest of `Foundations.lean` is constructive. There is no separate constructive-only target.
 
-## Environment
-
-Pinned versions:
+## Toolchain
 
 | Item | Pin |
 | --- | --- |
 | Lean toolchain | `leanprover/lean4:v4.33.0` (`lean-toolchain`) |
 | mathlib | tag `v4.33.0`, revision `db584cd6d46c92f209a44c0f1c829460d327499d` (`lakefile.toml`, `lake-manifest.json`) |
 
-These two pins must stay aligned. Updating one without the other will break the
-mathlib cache and, typically, the build.
+These two pins must stay aligned.
 
-Confirmed locally during construction:
+Confirmed locally during construction: Lean 4.33.0, Lake 5.0.0, mathlib cache via `lake exe cache get`.
 
-- `lean --version` → Lean 4.33.0
-- `lake --version` → Lake 5.0.0 (Lean 4.33.0)
-- mathlib cache retrieved with `lake exe cache get` (also run automatically by `lake update`)
-
-## Repository architecture
+## Layout
 
 ```
-ProofEngineering.lean                 root import
+ProofEngineering.lean
 ProofEngineering/
   Foundations.lean                    propositional and quantifier cases
   StructuredProofs.lean               have / suffices / calc / refine
@@ -53,87 +41,45 @@ ProofEngineering/
   TypeDrivenReasoning.lean            carriers, coercions, typeclasses
   Robustness.lean                     automation vs structured pairs
   ReviewerCases.lean                  defective comments + repaired theorems
-scripts/
-  build_and_check.sh                  cache + full build + hole check
-  check_no_sorry.sh                   reject sorry, admit, custom axioms
-.github/workflows/ci.yml              GitHub Actions build
-CASE_INDEX.md                         case matrix
-AUDIT_CHECKLIST.md                    review checklist
-lakefile.toml                         Lake package and mathlib require
-lean-toolchain                        exact Lean version
-lake-manifest.json                    locked dependency revisions
+CASE_INDEX.md
+AUDIT_CHECKLIST.md
+scripts/check_no_sorry.sh
+scripts/build_and_check.sh
 ```
 
-## Proof-engineering principles
+## Habits that actually matter here
 
 - Prefer the current mathlib statement of a lemma over a restated weaker copy.
 - Keep quantifier order, carriers, and hypotheses faithful to the intended claim.
 - Use classical reasoning only when the goal is not constructive.
 - Prefer `simp only` when the rewrite set should stay reviewable.
-- Record nonzero, positivity, and divisibility hypotheses instead of hoping
-  automation will invent them.
-- Keep defective attempts out of the elaborator: comments or Markdown only.
-- Do not treat a short tactic proof as automatically better than a structured
-  one, or the reverse. `Robustness.lean` compares both styles on the same types.
+- Record nonzero, positivity, and divisibility hypotheses instead of hoping automation will invent them.
+- Do not treat a short tactic proof as automatically better than a structured one, or the reverse.
 
-Each major case documents mathematical intent, Lean representation, assumptions,
-proof architecture, the decisive mechanism, validation, and a common failure mode.
+`CASE_INDEX.md` lists every case with area, concept, Lean mechanism, failure mode, difficulty, and source file.
 
 ## Build
 
-Install [elan](https://github.com/leanprover/elan), then from the repository root:
+Install [elan](https://github.com/leanprover/elan):
 
 ```bash
 lake exe cache get
 lake build
 ```
 
-`lake exe cache get` downloads prebuilt mathlib artifacts for the pinned
-revision. Do not compile all of mathlib from source unless the cache is
-unavailable.
-
-The first `lake update` (already recorded in `lake-manifest.json`) clones
-mathlib at `v4.33.0` and fetches the cache.
-
-## Verification
-
 ```bash
 bash scripts/check_no_sorry.sh
 bash scripts/build_and_check.sh
 ```
 
-`check_no_sorry.sh` searches project `.lean` files, excluding `.lake`, for
-`sorry`, `admit`, and `axiom` declarations.
+CI runs the hole check, then `leanprover/lean-action@v1` with `build: true` and the mathlib cache. Nanoda is not enabled.
 
-CI (`.github/workflows/ci.yml`) runs the same hole check, then
-`leanprover/lean-action@v1` with `build: true` and the mathlib cache enabled.
-Nanoda is not enabled.
+Do not edit `lake-manifest.json` by hand. Regenerate it with `lake update` only when intentionally changing a dependency pin.
 
-## Case index
+## Limits
 
-`CASE_INDEX.md` lists every case with its area, mathematical concept, Lean
-mechanism, primary failure mode, difficulty, and source file. Every row
-corresponds to an executable declaration in this repository.
-
-## Limitations
-
-- The corpus is a designed sample, not a formalization of a research paper.
-- Several identities already exist in mathlib; they are re-proved here to
-  exhibit tactic structure, not to replace the library.
-- `import Mathlib.Tactic` is used for tactic availability. Import footprints
-  are therefore larger than a minimal mathlib import set.
-- Reviewer defective snippets are comments. They are not typechecked; the
-  repaired theorems are.
+- A designed sample, not a formalization of a research paper.
+- Several identities already exist in mathlib; they are re-proved here to exhibit tactic structure.
+- `import Mathlib.Tactic` is used for tactic availability. Import footprints are larger than a minimal lemma set.
+- Reviewer defective snippets are comments. They are not typechecked; the repaired theorems are.
 - Lean and mathlib APIs move quickly. The pins above are the supported pair.
-
-## Reproducibility
-
-1. Use the committed `lean-toolchain`.
-2. Use the committed `lakefile.toml` (`rev = "v4.33.0"`) and `lake-manifest.json`.
-3. Fetch the mathlib cache before building.
-4. Run `lake build` and `scripts/check_no_sorry.sh`.
-5. Treat CI on `main` and on pull requests as the remote confirmation of those
-   same steps.
-
-Do not edit `lake-manifest.json` by hand. Regenerate it with `lake update` only
-when intentionally changing a dependency pin.
